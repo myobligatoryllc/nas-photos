@@ -1,6 +1,6 @@
 name: Ask for a feature
 description: Something NAS Photos should do.
-labels: [feature]
+labels: ["enhancement"]
 body:
   - type: textarea
     id: want
