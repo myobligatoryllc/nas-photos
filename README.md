@@ -29,6 +29,8 @@ that anyone can read exactly what they do:
   passes each photo straight on to your NAS as it arrives. It doesn't store photos, and doesn't
   write connect codes or sign-ins to its log.
 - [`companion/`](companion): the Docker companion image you run on your NAS beside Immich.
+  Apps up to 1.3 set up an earlier companion, whose code is in
+  [nasphotos/nas-photos](https://github.com/nasphotos/nas-photos).
 - [`server/`](server) and [`scripts/`](scripts): what installs the relay and the website updater on our
   server, and what makes a release.
 
