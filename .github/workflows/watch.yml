@@ -1,4 +1,4 @@
-# Checks the live site and relay every hour, and that the server runs the newest release.
+# Checks every hour that the relay and the web pages answer, and that the server runs the newest release.
 # A failed run makes GitHub email this account, which is how a down relay or a failed or stuck
 # deploy gets noticed. GitHub turns scheduled workflows off after 60 days without a push to the
 # repository (it emails first): turn it back on in the Actions tab.
@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Relay and site answer
+      - name: Relay and web pages answer
         run: |
           curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o /dev/null https://upload.nasphotos.app/health
           curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o /dev/null https://nasphotos.app/
@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Paginate all releases so companion-* releases can never crowd out website vX.Y.Z releases.
+          # Paginate all releases so companion-* releases can never crowd out vX.Y.Z releases.
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases.json
           python3 - > latest.txt <<'PY'
           import json, re
@@ -40,7 +40,7 @@ jobs:
           PY
           latest=""; published=""
           read -r latest published < latest.txt || true
-          # Always check deploy.json heartbeat even when no website vX.Y.Z release exists yet.
+          # Always check deploy.json heartbeat even when no vX.Y.Z release exists yet.
           curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o deploy.json https://nasphotos.app/deploy.json
           echo "server: $(cat deploy.json)"
           python3 - "${latest:-}" "${published:-}" <<'PY'
@@ -54,7 +54,7 @@ jobs:
           if abs(now - when(s["checked"])) > dt.timedelta(hours=1):
               sys.exit(f"the server heartbeat is stale or skewed ({s['checked']})")
           if not latest:
-              print("no website release yet; server heartbeat ok")
+              print("no release yet; server heartbeat ok")
               sys.exit(0)
           deployed, hold = s.get("deployed") or "", s.get("hold") or ""
           if deployed == latest:

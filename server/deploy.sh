@@ -1,8 +1,7 @@
 #!/bin/sh
 # Deploys the newest release to the nasphotos.app server. Run every five minutes by
-# nasphotos-deploy.timer (installed by setup-deploy.sh). It looks in myobligatoryllc/nas-photos,
-# and only if that has nothing newer (or doesn't answer) in the older nasphotos/nas-photos: the way
-# back if the first can't be used. The rules are the same for both. A release is deployed only if:
+# nasphotos-deploy.timer (installed by setup-deploy.sh). It looks in myobligatoryllc/nas-photos.
+# A release is deployed only if:
 #   - its tag is a version (v1.2.3) newer than what runs, and newer than any rolled-back version;
 #   - it has a published (non-draft, non-prerelease) GitHub release;
 #   - the tag is an annotated tag named the same inside, signed by the release key in
@@ -22,14 +21,9 @@ set -eu
 # Overridable only for tests; the timer runs it with none of these set.
 STATE=${NASPHOTOS_STATE:-/var/lib/nasphotos}
 SIGNERS=${NASPHOTOS_SIGNERS:-/etc/nasphotos/allowed-signers}
-# Each source: name, its GitHub API, its git address.
-if [ -n "${NASPHOTOS_SOURCES:-}" ]; then
-  SOURCES=$NASPHOTOS_SOURCES
-else
-  SOURCES=$(for r in myobligatoryllc/nas-photos nasphotos/nas-photos; do
-    echo "$r https://api.github.com/repos/$r https://github.com/$r.git"; done)
-fi
-SOURCE_COUNT=$(printf '%s\n' "$SOURCES" | wc -l)
+REPO=myobligatoryllc/nas-photos
+API=${NASPHOTOS_API:-https://api.github.com/repos/$REPO}
+GIT_URL=${NASPHOTOS_GIT_URL:-https://github.com/$REPO.git}
 export GIT_TERMINAL_PROMPT=0
 SBIN=${NASPHOTOS_SBIN:-/usr/local/sbin}
 UNITS=${NASPHOTOS_UNITS:-/etc/systemd/system}
@@ -93,7 +87,7 @@ os.replace(tmp, path)
 PY
 }
 
-# /deploy.json (served from $STATE/public, so a site swap keeps it) says what runs, what the last
+# /deploy.json (served from $STATE/public, outside the web pages) says what runs, what the last
 # attempt did, any rollback hold, and when the server last looked (a heartbeat for the watch).
 publish() {
   python3 - "$STATE" <<'PY'
@@ -158,17 +152,12 @@ fail() {
   exit 1
 }
 
-use_source() { # 1, 2...: sets REPO, API and GIT_URL
-  line=$(printf '%s\n' "$SOURCES" | sed -n "${1}p")
-  REPO=${line%% *}; GIT_URL=${line##* }; API=${line#* }; API=${API%% *}
-}
-
 current=$(read_state deployed)
 hold=$(read_state hold)
 
-# The newest published release of the source in use, newer than what runs or is held: into $tag,
-# left empty if there is none. What kept it from looking goes into $trouble, and the next source is
-# asked. Call it on a line of its own: after "if" or "||" the shell would ignore errors inside.
+# The newest published release that is newer than what runs or is held: into $tag, left empty if
+# there is none. What kept it from looking goes into $trouble. Call it on a line of its own: after
+# "if" or "||" the shell would ignore errors inside.
 pick_release() {
   # Discover vX.Y.Z tags via git ls-remote (0 REST API calls on idle polls, and completely
   # immune to companion-* releases filling up /releases?per_page=50).
@@ -312,11 +301,8 @@ else
   # --retry forgets the releases given up on, so each gets $MAX_TRIES more tries.
   if [ "$mode" = retry ]; then rm -f "$STATE/given-up" "$STATE/failed-tag" "$STATE/failed-tries"; fi
 
-  i=1; tag=""; trouble=""
-  while [ "$i" -le "$SOURCE_COUNT" ] && [ -z "$tag" ]; do
-    use_source "$i"; i=$((i + 1))
-    pick_release
-  done
+  tag=""; trouble=""
+  pick_release
   [ -n "$tag" ] || [ -z "$trouble" ] || later "$trouble"
   [ -n "$tag" ] || { echo "no newer release"; exit 0; }
   newer "$tag" "$current" || exit 0
@@ -328,18 +314,7 @@ fi
 # Fetch exactly the tag (a branch of the same name cannot stand in for it).
 git init -q "$work/src"
 cd "$work/src"
-fetch_tag() { git fetch -q --depth 1 "$GIT_URL" "+refs/tags/$tag:refs/tags/$tag"; }
-if [ "$mode" = rollback ]; then
-  # Older releases are only in the older repository.
-  i=1; got=no
-  while [ "$i" -le "$SOURCE_COUNT" ] && [ "$got" = no ]; do
-    use_source "$i"; i=$((i + 1))
-    if fetch_tag 2>/dev/null; then got=yes; fi
-  done
-  [ "$got" = yes ] || later "could not fetch $tag"
-else
-  fetch_tag || later "could not fetch $tag from $REPO"
-fi
+git fetch -q --depth 1 "$GIT_URL" "+refs/tags/$tag:refs/tags/$tag" || later "could not fetch $tag from $REPO"
 [ "$(git cat-file -t "refs/tags/$tag")" = tag ] || fail "$tag is not an annotated, signed tag"
 [ "$(git cat-file tag "refs/tags/$tag" | sed -n 's/^tag //p' | head -n 1)" = "$tag" ] \
   || fail "the tag object pushed as $tag carries another name"
@@ -425,5 +400,5 @@ if env UPDATE_SRC="$work/src" sh server/update.sh "$commit" "$relay_sha"; then
   fi
   echo "deployed $tag"
 else
-  fail "update.sh failed for $tag (previous relay, Caddy and site restored)"
+  fail "update.sh failed for $tag (previous relay and Caddy restored)"
 fi

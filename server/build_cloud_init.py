@@ -5,7 +5,7 @@
   - server/nasphotos-deploy.service
   - server/nasphotos-deploy.timer
 
-Instead of duplicating dumbpipe checksums, relay.py, Caddyfile, and a stale subset of site/,
+Instead of duplicating dumbpipe checksums, relay.py and the Caddyfile,
 cloud-init installs the base packages (python3, curl, git, ufw, caddy), creates the `relay` user,
 installs the signed-release deployer, and lets `nasphotos-deploy` install the newest verified
 signed release on first boot.

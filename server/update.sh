@@ -1,8 +1,7 @@
 #!/bin/sh
 # Brings the nasphotos.app server up to date with this repository: the upload relay
 # (relay/relay.py), its systemd unit, dumbpipe, the Caddyfile and the web pages' own updater
-# (server/website.py). The pages come from the website's own repository through that updater; until it
-# has put its first release online, a site/ folder here is installed as before.
+# (server/website.py). The pages themselves have releases of their own and are never touched here.
 # Run as root on the server, with the full 40-char commit to install and the 64-char SHA-256 of
 # that commit's relay.py:
 #
@@ -13,8 +12,7 @@
 #      dumbpipe tested as the relay user in staging, py_compile, caddy validate).
 #   2. Swap changed binaries/configs atomically (.new + mv) with unified rollback of ALL swapped
 #      artifacts if relay /health fails, Caddy reload fails, or INT/TERM arrives mid-swap.
-#   3. Install the pages' updater; while it has nothing online yet, swap /srv/site atomically and
-#      prune old releases without ever deleting the active target.
+#   3. Install the pages' updater.
 set -eu
 commit=${1:?give the commit to install}
 want=${2:?give the SHA-256 of relay.py}
@@ -138,14 +136,6 @@ if [ -f "$src/server/Caddyfile" ]; then
   fi
 fi
 
-# The pages, once their own updater has some online, are never touched here.
-site_src=""
-if python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("deployed") else 1)' /var/lib/nasphotos/site.json 2>/dev/null; then
-  echo "the web pages have their own releases"
-elif [ -d "$src/site" ]; then
-  site_src="$src/site"
-fi
-
 # Stage dumbpipe if version differs, and verify the relay user can execute it BEFORE touching /usr/local/bin/dumbpipe.
 need_dp=0
 have_ver=$(/usr/local/bin/dumbpipe --version 2>/dev/null || true)
@@ -253,7 +243,7 @@ if [ -f "$work/Caddyfile" ]; then
 fi
 
 # =====================================================================
-# PHASE 3: The pages' updater, atomic site swap, safe pruning, and SSH hardening.
+# PHASE 3: The pages' updater, and SSH hardening.
 # =====================================================================
 install -m 0755 "$src/server/website.py" "/usr/local/sbin/nasphotos-site.new.$$"
 mv -f "/usr/local/sbin/nasphotos-site.new.$$" /usr/local/sbin/nasphotos-site
@@ -267,41 +257,10 @@ done
 # Its first run waits for this one: they share a lock.
 systemctl enable --now nasphotos-site.timer || echo "WARNING: the web pages' timer didn't start" >&2
 
-if [ -n "$site_src" ]; then
-mkdir -p /srv/site-releases
-rel="/srv/site-releases/${commit}-$(date +%s)-$$"
-rm -rf "$rel"
-mkdir -p "$rel"
-cp -R "$site_src/." "$rel/"
-chmod -R a+rX "$rel"
-if [ -d /srv/site ] && [ ! -L /srv/site ]; then
-  rm -rf /srv/site.pre-symlink
-  mv /srv/site /srv/site.pre-symlink
-  ln -s "$rel" /srv/site
-  rm -rf /srv/site.pre-symlink
-else
-  ln -sfn "$rel" "/srv/site.next.$$"
-  mv -Tf "/srv/site.next.$$" /srv/site
-fi
-
-# Prune old site releases beyond the 3 newest, NEVER deleting the active /srv/site target (clock-skew safe).
-active=$(readlink -f /srv/site 2>/dev/null || echo "$rel")
-python3 - /srv/site-releases "$active" "$rel" <<'PY'
-import os, shutil, sys
-base, active, current = sys.argv[1:4]
-keep = {os.path.realpath(active), os.path.realpath(current)}
-entries = []
-for name in os.listdir(base):
-    full = os.path.join(base, name)
-    if os.path.isdir(full):
-        entries.append((os.path.getmtime(full), full))
-entries.sort(reverse=True)
-for _, full in entries[3:]:
-    if os.path.realpath(full) not in keep:
-        shutil.rmtree(full, ignore_errors=True)
-PY
-echo "site updated: $(ls /srv/site | wc -l) entries"
-fi
+# The pages installed by releases up to v1.0.22, now that the ones online are in another folder.
+case "$(readlink -f /srv/site 2>/dev/null || true)" in
+  /srv/website-releases/*) rm -rf /srv/site-releases ;;
+esac
 
 # SSH: no password logins, and the port closed (the Hetzner console still works).
 if ufw status | grep -Eq '^22/tcp[[:space:]].*ALLOW'; then

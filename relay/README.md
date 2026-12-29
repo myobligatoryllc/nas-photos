@@ -1,6 +1,7 @@
 # Upload relay
 
-`relay.py` is the service at `https://upload.nasphotos.app`. It is Python standard library
+`relay.py` is the service at `https://nas-photos-upload.myobligatoryllc.com`, and at
+`https://upload.nasphotos.app` for versions 1.0 to 1.2 of the app. It is Python standard library
 plus the [dumbpipe](https://github.com/n0-computer/dumbpipe) binary, and runs behind Caddy,
 which provides HTTPS.
 
