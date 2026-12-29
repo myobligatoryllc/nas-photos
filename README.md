@@ -28,12 +28,9 @@ that anyone can read exactly what they do:
   app is closed only by sending them to one fixed web address. The relay is that address, and
   passes each photo straight on to your NAS as it arrives. It doesn't store photos, and doesn't
   write connect codes or sign-ins to its log.
-- [`site/`](site): the website, nasphotos.app.
-- [`server/`](server) and [`scripts/`](scripts): what installs the relay and the website on our
+- [`companion/`](companion): the Docker companion image you run on your NAS beside Immich.
+- [`server/`](server) and [`scripts/`](scripts): what installs the relay and the website updater on our
   server, and what makes a release.
-
-The companion, the small helper you run on your NAS, is in
-[nasphotos/nas-photos](https://github.com/nasphotos/nas-photos).
 
 ## How changes go live
 
