@@ -1,5 +1,6 @@
 # Runs on every push, pull request and release tag. A tag (v1.2.3) whose checks pass gets a
-# GitHub release. The live server doesn't install from this repository yet (see README.md).
+# GitHub release, and the server deploys only releases (server/deploy.sh), after checking the
+# tag's signature and that these checks passed on its commit.
 name: checks
 
 on:

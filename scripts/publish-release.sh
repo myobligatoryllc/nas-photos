@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes a release of this repository: a tag signed with the release key, which the server
 # deploys once the checks workflow has passed on it (server/deploy.sh). Run on the
-# maintainer's Mac, in a clone of nasphotos/nas-photos with push access.
+# maintainer's Mac, in a clone of myobligatoryllc/nas-photos with push access.
 #
 #   scripts/publish-release.sh init           once: make the release key, write server/allowed-signers
 #   scripts/publish-release.sh v1.2.3         show what will be released, ask, then sign and push the tag

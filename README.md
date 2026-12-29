@@ -32,13 +32,14 @@ that anyone can read exactly what they do:
 - [`server/`](server) and [`scripts/`](scripts): what installs the relay and the website on our
   server, and what makes a release.
 
+The companion, the small helper you run on your NAS, is in
+[nasphotos/nas-photos](https://github.com/nasphotos/nas-photos).
+
 ## How changes go live
 
 Every change is [tested automatically](.github/workflows/checks.yml). Our server installs only
-releases that are signed with our key and have passed those tests. For now it installs them from
-[nasphotos/nas-photos](https://github.com/nasphotos/nas-photos), not from here. The companion,
-the small helper you run on your NAS, is there too. The release the server is running now is
-shown at <https://nasphotos.app/deploy.json>.
+releases that are signed with our key and have passed those tests. The release it is running now
+is shown at <https://nasphotos.app/deploy.json>.
 
 ## Licence
 

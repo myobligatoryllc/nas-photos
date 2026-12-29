@@ -3,7 +3,7 @@
 # Run as root from the Hetzner console, with the full commit to install from and the SHA-256 of
 # that commit's server/allowed-signers (lowercase hex only, so the console's lost Shift key doesn't matter):
 #
-#   curl -fsSL --proto-default https -o /root/setup-deploy.sh raw.githubusercontent.com/nasphotos/nas-photos/COMMIT/server/setup-deploy.sh
+#   curl -fsSL --proto-default https -o /root/setup-deploy.sh raw.githubusercontent.com/myobligatoryllc/nas-photos/COMMIT/server/setup-deploy.sh
 #   sh /root/setup-deploy.sh COMMIT SIGNERS-SHA256
 #
 # Installs server/deploy.sh as /usr/local/sbin/nasphotos-deploy, the release key as
@@ -28,7 +28,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' INT TERM
 curl -fsSL --connect-timeout 15 --max-time 60 -o "$work/repo.tgz" \
-  "https://codeload.github.com/nasphotos/nas-photos/tar.gz/$commit"
+  "https://codeload.github.com/myobligatoryllc/nas-photos/tar.gz/$commit"
 mkdir "$work/src"
 tar xzf "$work/repo.tgz" -C "$work/src" --strip-components 1
 src="$work/src/server"

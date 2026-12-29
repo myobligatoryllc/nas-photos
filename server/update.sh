@@ -114,7 +114,7 @@ if [ -n "${UPDATE_SRC:-}" ]; then
   [ -f "$src/relay/relay.py" ] || { echo "UPDATE_SRC has no relay/relay.py"; exit 1; }
 else
   curl -fsSL --connect-timeout 15 --max-time 60 -o "$work/repo.tgz" \
-    "https://codeload.github.com/nasphotos/nas-photos/tar.gz/$commit"
+    "https://codeload.github.com/myobligatoryllc/nas-photos/tar.gz/$commit"
   mkdir "$work/src"
   tar xzf "$work/repo.tgz" -C "$work/src" --strip-components 1
   src="$work/src"
