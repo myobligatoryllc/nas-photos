@@ -70,7 +70,14 @@ if [ -L "$SECRET_FILE.part" ]; then
   exit 1
 fi
 
-if [ ! -e "$SECRET_FILE" ]; then
+if [ -e "$SECRET_FILE" ] && [ ! -f "$SECRET_FILE" ]; then
+  echo "Companion refused $SECRET_FILE: not a regular file." >&2
+  exit 1
+fi
+
+# Generate a new key when /state/secret is absent or 0 bytes (e.g. power cut during creation),
+# matching the previous companion. Never overwrite a non-empty file.
+if [ ! -s "$SECRET_FILE" ]; then
   if ! (
     umask 077
     rm -f "$SECRET_FILE.part"
@@ -81,9 +88,6 @@ if [ ! -e "$SECRET_FILE" ]; then
     echo "Companion cannot create $SECRET_FILE (check permissions on ./state)." >&2
     exit 1
   fi
-elif [ ! -f "$SECRET_FILE" ]; then
-  echo "Companion refused $SECRET_FILE: not a regular file." >&2
-  exit 1
 fi
 
 # Never overwrite an existing secret file; read bounded bytes and fail clearly if unreadable or invalid.

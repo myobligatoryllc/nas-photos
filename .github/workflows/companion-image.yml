@@ -92,13 +92,14 @@ jobs:
           docker build --build-arg "VERSION=$VERSION" -t companion-smoke companion
           state="$(mktemp -d)"
           bad_state=""
+          empty_state=""
           sym_state=""
           echo_port_file="$(mktemp)"
           echo_pid=""
           cleanup_smoke() {
-            docker rm -f companion-smoke-run companion-smoke-reuse companion-smoke-bad companion-smoke-sym >/dev/null 2>&1 || true
+            docker rm -f companion-smoke-run companion-smoke-reuse companion-smoke-bad companion-smoke-empty companion-smoke-sym >/dev/null 2>&1 || true
             if [ -n "$echo_pid" ]; then kill "$echo_pid" >/dev/null 2>&1 || true; fi
-            sudo rm -rf "$state" "$bad_state" "$sym_state" "$echo_port_file" >/dev/null 2>&1 || true
+            sudo rm -rf "$state" "$bad_state" "$empty_state" "$sym_state" "$echo_port_file" >/dev/null 2>&1 || true
           }
           trap cleanup_smoke EXIT
 
@@ -228,7 +229,26 @@ jobs:
           [ "$(cat "$bad_state/secret")" = "not-a-valid-secret-marker" ] || { echo "malformed secret was overwritten"; exit 1; }
           ! grep -q "not-a-valid-secret-marker" "$bad_state/out.log" || { echo "malformed secret leaked to logs"; exit 1; }
 
-          # 4. Symlink /state/secret is refused cleanly.
+          # 4. Empty 0-byte /state/secret (e.g. interrupted write) is replaced cleanly with a fresh 0600 key.
+          empty_state="$(mktemp -d)"
+          : > "$empty_state/secret"
+          docker run -d --name companion-smoke-empty --network host \
+            -v "$empty_state:/state" -e "TARGET=127.0.0.1:$echo_port" companion-smoke
+          empty_ok=0
+          for _ in $(seq 1 50); do
+            if [ -s "$empty_state/secret" ] \
+              && docker exec companion-smoke-empty test -s /tmp/nasphotos-companion/proxy.addr 2>/dev/null \
+              && docker exec companion-smoke-empty pidof dumbpipe >/dev/null 2>&1; then
+              empty_ok=1
+              break
+            fi
+            sleep 0.2
+          done
+          [ "$empty_ok" -eq 1 ] || { docker logs companion-smoke-empty; echo "empty-secret container did not recover"; exit 1; }
+          [ "$(stat -c '%a' "$empty_state/secret")" = "600" ] || { echo "recovered /state/secret mode is not 600"; exit 1; }
+          docker stop -t 5 companion-smoke-empty >/dev/null
+
+          # 5. Symlink /state/secret is refused cleanly.
           sym_state="$(mktemp -d)"
           ln -s /etc/hostname "$sym_state/secret"
           if docker run --name companion-smoke-sym -v "$sym_state:/state" companion-smoke >/dev/null 2>&1; then
