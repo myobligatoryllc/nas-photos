@@ -25,10 +25,10 @@ services:
 - **No self-updater and nothing downloaded at start:** `dumbpipe` v0.40.2 (verified by SHA-256 at
   build time for both `linux/amd64` and `linux/arm64`) and the tiny local proxy (`proxy.go`) are
   baked into the image.
-- **Same connect code when moving from the pasted compose file:** `start.sh` reads `/state/secret`
+- **The connect code stays the same:** `start.sh` reads `/state/secret`
   (creating a 32-byte random hex key atomically with `umask 077` only when absent), refuses
   symlinks, never overwrites an unreadable or unexpected key, never prints the key, and leaves
-  older files in `/state` untouched.
+  any other file in `/state` untouched.
 - **Least privilege:** `start.sh` reads `/state/secret` as root (since an existing `./state` folder
   belongs to root), then drops privileges via `su-exec` to a dedicated unprivileged UID/GID
   (`10001:10001`, not `nobody`) before launching `companion-proxy` and `dumbpipe`. `IROH_SECRET`

@@ -13,7 +13,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH="$TARGETARCH" \
     go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/companion-proxy ./proxy.go
 
 # Fetch dumbpipe v0.40.2 for TARGETARCH and verify both tarball and extracted binary SHA-256
-# against the exact checksums used by the pasted compose file.
+# against the exact checksums below.
 RUN set -eu; \
     case "$TARGETARCH" in \
       amd64) \

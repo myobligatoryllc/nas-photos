@@ -24,14 +24,11 @@ password in one, and check screenshots for them too.
 The app's own code is not here. This repository holds the parts that run outside the app, so
 that anyone can read exactly what they do:
 
-- [`relay/`](relay): the upload relay at `nas-photos-upload.myobligatoryllc.com`
-  (`upload.nasphotos.app` for versions 1.0 to 1.2). iOS can back up photos while the
+- [`relay/`](relay): the upload relay at `nas-photos-upload.myobligatoryllc.com`. iOS can back up photos while the
   app is closed only by sending them to one fixed web address. The relay is that address, and
   passes each photo straight on to your NAS as it arrives. It doesn't store photos, and doesn't
   write connect codes or sign-ins to its log.
 - [`companion/`](companion): the Docker companion image you run on your NAS beside Immich.
-  Apps up to 1.3 set up an earlier companion, whose code is in
-  [nasphotos/nas-photos](https://github.com/nasphotos/nas-photos).
 - [`server/`](server) and [`scripts/`](scripts): what sets up our server and keeps it up to date,
   and what makes a release.
 

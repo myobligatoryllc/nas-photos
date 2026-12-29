@@ -1,7 +1,7 @@
 #!/bin/sh
 # PID 1 entrypoint for the NAS Photos companion container.
-# Reads or creates /state/secret as root (existing ./state folders from the pasted compose file
-# belong to root), then drops privileges to dedicated UID/GID 10001:10001 (not nobody) before
+# Reads or creates /state/secret as root (the ./state folder Docker makes
+# belongs to root), then drops privileges to dedicated UID/GID 10001:10001 (not nobody) before
 # launching the local version proxy, log reader, and dumbpipe.
 set -eu
 
@@ -60,7 +60,7 @@ on_signal() {
 
 trap on_signal TERM INT
 
-# Never touch anything else in /state (leaves legacy releases/, current, trying, etc. intact).
+# Never touch anything else in /state (any other file there stays as it is).
 if [ -L "$SECRET_FILE" ]; then
   echo "Companion refused symlink $SECRET_FILE." >&2
   exit 1
@@ -75,8 +75,8 @@ if [ -e "$SECRET_FILE" ] && [ ! -f "$SECRET_FILE" ]; then
   exit 1
 fi
 
-# Generate a new key when /state/secret is absent or 0 bytes (e.g. power cut during creation),
-# matching the previous companion. Never overwrite a non-empty file.
+# Generate a new key when /state/secret is absent or 0 bytes (e.g. power cut during creation).
+# Never overwrite a non-empty file.
 if [ ! -s "$SECRET_FILE" ]; then
   if ! (
     umask 077
