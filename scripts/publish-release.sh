@@ -7,9 +7,8 @@
 #   scripts/publish-release.sh v1.2.3         show what will be released, ask, then sign and push the tag
 #   scripts/publish-release.sh v1.2.3 --yes   the same without asking
 #
-# The key has no passphrase so a release can be made unattended; it never leaves this Mac
-# (~/.ssh, readable only by its owner). Anyone with this Mac's account can also push to the
-# repository, so a passphrase would add little.
+# The key is locked with a passphrase that the Mac's Keychain gives to ssh-agent, so a release can
+# be made unattended there. It signs the web pages' releases too (site-v1.2.3, in the website's repository).
 set -eu
 KEY="$HOME/.ssh/nasphotos-release"
 cd "$(dirname "$0")/.."

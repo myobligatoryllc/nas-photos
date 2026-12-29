@@ -38,8 +38,9 @@ __DOMAIN__, www.__DOMAIN__ {
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		Content-Security-Policy "default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 	}
-	# What the last automatic deploy did (server/deploy.sh); outside the site, so a site swap keeps it.
-	handle /deploy.json {
+	# What the last automatic updates did (server/deploy.sh and server/website.py); outside the site, so a site swap keeps it.
+	@updates path /deploy.json /site.json
+	handle @updates {
 		root * /var/lib/nasphotos/public
 		header Cache-Control "no-store"
 		file_server

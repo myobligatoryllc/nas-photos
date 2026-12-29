@@ -38,5 +38,26 @@ case("failed deploy of the newest release", dict(base, tag="v1.0.3", result="fai
 case("old failure for a deleted tag, server up to date", dict(base, tag="v99.0.0", result="failed"), "v1.0.2", stale, True)
 case("server stopped looking", dict(base, checked=stale), "v1.0.2", stale, False, "stale or skewed")
 case("legacy 'none' values do not crash", dict(base, deployed="none", hold="none"), "v1.0.2", fresh, True, "waiting")
+# The web pages' own updates.
+found = [b for b in blocks if 'json.load(open("site.json"))' in b]
+assert len(found) == 1, f"expected one check of the pages in watch.yml, found {len(found)}"
+
+def pages(name, state, want_ok, want_text=""):
+    global passed, failed
+    with tempfile.TemporaryDirectory() as d:
+        json.dump(state, open(os.path.join(d, "site.json"), "w"))
+        r = subprocess.run([sys.executable, "-I", "-c", found[0]], cwd=d, capture_output=True, text=True)
+    text = r.stdout + r.stderr
+    ok = (r.returncode == 0) == want_ok and want_text in text and "Traceback" not in text
+    passed += ok; failed += not ok
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else f": rc {r.returncode}: {text}"))
+
+fine = dict(deployed="site-v1.0.0", hold="", tag="site-v1.0.0", result="ok", message="online", at=stale, waiting="", waiting_since="", checked=fresh)
+pages("pages: up to date", fine, True)
+pages("pages: nothing released yet, no access", dict(fine, deployed="", result="", waiting="can't be read", waiting_since="2026-01-01T00:00:00Z"), True)
+pages("pages: updater stopped", dict(fine, checked=stale), False, "hasn't looked")
+pages("pages: release refused", dict(fine, tag="site-v1.0.1", result="failed", message="x"), False, "couldn't be put online")
+pages("pages: GitHub away for a moment", dict(fine, waiting="x", waiting_since=stale), True)
+pages("pages: access lost", dict(fine, waiting="x", waiting_since="2026-01-01T00:00:00Z"), False, "no new pages")
 print(f"{passed} of {passed + failed} passed")
 sys.exit(1 if failed else 0)

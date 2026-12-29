@@ -1,0 +1,9 @@
+[Unit]
+Description=Install the newest signed release of the web pages
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nasphotos-site
+TimeoutStartSec=15min

@@ -70,6 +70,26 @@ jobs:
               sys.exit(f"server runs {deployed or 'nothing yet'}, newest release is {latest}")
           print(f"release {latest} is {age} old; waiting for the server")
           PY
+      - name: The web pages' own updates
+        if: ${{ !cancelled() }}
+        run: |
+          curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o /dev/null https://myobligatoryllc.com/
+          curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o site.json https://nasphotos.app/site.json
+          echo "pages: $(cat site.json)"
+          python3 - <<'PY'
+          import datetime as dt, json, sys
+          s = json.load(open("site.json"))
+          now = dt.datetime.now(dt.timezone.utc)
+          ago = lambda t: now - dt.datetime.fromisoformat(t.replace("Z", "+00:00"))
+          if abs(ago(s["checked"])) > dt.timedelta(hours=1):
+              sys.exit(f"the pages' updater hasn't looked since {s['checked']}")
+          if s.get("result") == "failed":
+              sys.exit(f"{s.get('tag')} couldn't be put online: {s.get('message')}")
+          # Before the first release the server may not have been given access yet.
+          if s.get("deployed") and s.get("waiting") and ago(s["waiting_since"]) > dt.timedelta(hours=3):
+              sys.exit(f"no new pages can be fetched since {s['waiting_since']}: {s['waiting']}")
+          print("fine")
+          PY
       - name: Relay answers at its second name
         if: ${{ !cancelled() }}
         run: curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o /dev/null https://nas-photos-upload.myobligatoryllc.com/health

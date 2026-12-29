@@ -1,6 +1,8 @@
 #!/bin/sh
 # Brings the nasphotos.app server up to date with this repository: the upload relay
-# (relay/relay.py), its systemd unit, dumbpipe, Caddyfile, and the website (site/).
+# (relay/relay.py), its systemd unit, dumbpipe, the Caddyfile and the web pages' own updater
+# (server/website.py). The pages come from the website's own repository through that updater; until it
+# has put its first release online, a site/ folder here is installed as before.
 # Run as root on the server, with the full 40-char commit to install and the 64-char SHA-256 of
 # that commit's relay.py:
 #
@@ -8,10 +10,11 @@
 #
 # Three-phase transactional structure:
 #   1. Stage & validate EVERYTHING before touching any live file (downloads with timeouts,
-#      dumbpipe tested as the relay user in staging, py_compile, caddy validate, site check).
+#      dumbpipe tested as the relay user in staging, py_compile, caddy validate).
 #   2. Swap changed binaries/configs atomically (.new + mv) with unified rollback of ALL swapped
 #      artifacts if relay /health fails, Caddy reload fails, or INT/TERM arrives mid-swap.
-#   3. Swap /srv/site atomically and prune old releases without ever deleting the active target.
+#   3. Install the pages' updater; while it has nothing online yet, swap /srv/site atomically and
+#      prune old releases without ever deleting the active target.
 set -eu
 commit=${1:?give the commit to install}
 want=${2:?give the SHA-256 of relay.py}
@@ -122,6 +125,10 @@ fi
 printf '%s  %s\n' "$want" "$src/relay/relay.py" | sha256sum -c - || { echo "relay.py does not match: nothing changed"; exit 1; }
 
 python3 -m py_compile "$src/relay/relay.py"
+for f in website.py nasphotos-site.service nasphotos-site.timer; do
+  [ -f "$src/server/$f" ] || { echo "PROBLEM: server/$f is missing: nothing changed"; exit 1; }
+done
+python3 -m py_compile "$src/server/website.py"
 
 if [ -f "$src/server/Caddyfile" ]; then
   sed 's/__DOMAIN__/nasphotos.app/g' "$src/server/Caddyfile" > "$work/Caddyfile"
@@ -131,13 +138,12 @@ if [ -f "$src/server/Caddyfile" ]; then
   fi
 fi
 
-if [ -d "$src/site" ]; then
+# The pages, once their own updater has some online, are never touched here.
+site_src=""
+if python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("deployed") else 1)' /var/lib/nasphotos/site.json 2>/dev/null; then
+  echo "the web pages have their own releases"
+elif [ -d "$src/site" ]; then
   site_src="$src/site"
-elif [ -d "$src/store/site" ]; then
-  site_src="$src/store/site"
-else
-  echo "PROBLEM: no site directory in archive: nothing changed"
-  exit 1
 fi
 
 # Stage dumbpipe if version differs, and verify the relay user can execute it BEFORE touching /usr/local/bin/dumbpipe.
@@ -247,8 +253,21 @@ if [ -f "$work/Caddyfile" ]; then
 fi
 
 # =====================================================================
-# PHASE 3: Atomic site swap, safe pruning, and SSH hardening.
+# PHASE 3: The pages' updater, atomic site swap, safe pruning, and SSH hardening.
 # =====================================================================
+install -m 0755 "$src/server/website.py" "/usr/local/sbin/nasphotos-site.new.$$"
+mv -f "/usr/local/sbin/nasphotos-site.new.$$" /usr/local/sbin/nasphotos-site
+for u in nasphotos-site.service nasphotos-site.timer; do
+  if [ ! -f "/etc/systemd/system/$u" ] || ! cmp -s "$src/server/$u" "/etc/systemd/system/$u"; then
+    install -m 0644 "$src/server/$u" "/etc/systemd/system/$u.new.$$"
+    mv -f "/etc/systemd/system/$u.new.$$" "/etc/systemd/system/$u"
+    systemctl daemon-reload
+  fi
+done
+# Its first run waits for this one: they share a lock.
+systemctl enable --now nasphotos-site.timer || echo "WARNING: the web pages' timer didn't start" >&2
+
+if [ -n "$site_src" ]; then
 mkdir -p /srv/site-releases
 rel="/srv/site-releases/${commit}-$(date +%s)-$$"
 rm -rf "$rel"
@@ -282,6 +301,7 @@ for _, full in entries[3:]:
         shutil.rmtree(full, ignore_errors=True)
 PY
 echo "site updated: $(ls /srv/site | wc -l) entries"
+fi
 
 # SSH: no password logins, and the port closed (the Hetzner console still works).
 if ufw status | grep -Eq '^22/tcp[[:space:]].*ALLOW'; then
