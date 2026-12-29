@@ -2,7 +2,7 @@
 """Tests server/deploy.sh against a local git repository and a stand-in GitHub API: only the
 newest release whose tag is signed by the release key and whose checks passed gets deployed.
 Run: GIT_CONFIG_NOSYSTEM=1 python3 server/test_deploy.py"""
-import json, os, shutil, subprocess, sys, tempfile, threading
+import json, os, shutil, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -265,8 +265,14 @@ def main():
         r = deploy()
         check("8 unreleased higher v* tags do not starve real release v1.2.2", r.returncode == 0 and st("deployed") == "v1.2.2", out(r))
 
+        # The web pages' updater holds the lock both share, and lets go of it a moment later.
+        c16 = commit(); tag("v1.2.3"); API.runs[c16] = "success"; API.releases = ["v1.2.3"] + API.releases
+        holder = subprocess.Popen(["flock", os.path.join(state, "deploy.lock"), "sleep", "2"]); time.sleep(0.5)
+        r = deploy(); holder.wait()
+        check("another update is under way: waits its turn", r.returncode == 0 and st("deployed") == "v1.2.3", out(r))
+
         env["NASPHOTOS_GIT_URL"] = "file://" + os.path.join(t, "gone")
-        r = deploy(); check("GitHub away, nothing newer: says so, no failure", r.returncode == 0 and "could not list tags" in out(r) and st("deployed") == "v1.2.2", out(r))
+        r = deploy(); check("GitHub away, nothing newer: says so, no failure", r.returncode == 0 and "could not list tags" in out(r) and st("deployed") == "v1.2.3", out(r))
     finally:
         srv.shutdown(); shutil.rmtree(t, ignore_errors=True)
     print(f"{passed} of {passed + failed} passed")

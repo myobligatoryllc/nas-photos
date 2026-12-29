@@ -43,7 +43,9 @@ mkdir -p "$STATE/public"
 chmod 0755 "$STATE" "$STATE/public"
 exec 9>"$STATE/deploy.lock"
 if [ "$mode" = auto ]; then
-  flock -n 9 || { echo "another deploy is running"; exit 0; }
+  # The web pages' updater shares this lock, and the two timers often fire at the same moment: wait
+  # for it instead of skipping a turn.
+  flock -w "${NASPHOTOS_WAIT:-240}" 9 || { echo "another update is running"; exit 0; }
 else
   flock -w 900 9 || { echo "another deploy is still running after 15 minutes"; exit 1; }
 fi

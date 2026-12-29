@@ -2,7 +2,7 @@
 """Tests server/website.py against a local git repository: only the newest signed release of the web
 pages goes online, whole, and a bad one leaves the pages from before in place.
 Run: python3 server/test_website.py"""
-import json, os, shutil, subprocess, sys, tempfile
+import json, os, shutil, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 passed = failed = 0
@@ -123,6 +123,15 @@ try:
     # An old release of the relay's, gone back to, puts its own pages in place.
     os.remove(f"{srv}/site"); os.symlink(f"{srv}/site-releases/old", f"{srv}/site")
     r = deploy(); check("the pages come back by themselves", online() == "five", r.out)
+
+    # The relay's updater holds the lock both share, and lets go of it a moment later.
+    before = said()["checked"]
+    holder = subprocess.Popen(["flock", f"{state}/deploy.lock", "sleep", "2"]); time.sleep(0.5)
+    r = deploy(); holder.wait()
+    check("another update is under way: waits its turn", r.returncode == 0 and "nothing newer" in r.out and said()["checked"] > before, r.out)
+    holder = subprocess.Popen(["flock", f"{state}/deploy.lock", "sleep", "3"]); time.sleep(0.5)
+    r = run(sys.executable, f"{HERE}/website.py", env=dict(env, NASPHOTOS_WAIT="1"), may_fail=True); holder.wait()
+    check("one that takes too long: gives up for now", r.returncode == 0 and "another update is running" in r.stdout, r.stdout + r.stderr)
 
     gone = dict(env, NASPHOTOS_SITE_GIT="file://" + repo + "-gone")
     r = run(sys.executable, f"{HERE}/website.py", env=gone, may_fail=True)

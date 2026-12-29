@@ -32,6 +32,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 ENV = os.environ.get          # changed only by the tests
 STATE = ENV("NASPHOTOS_STATE", "/var/lib/nasphotos")
@@ -49,6 +50,7 @@ NEEDED = [f"{d}/{p}" for d in ("site", "site/company/nas-photos") for p in ("ind
 VERSION = re.compile(r"site-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", re.A)
 TRIES = 3
 KEPT = 3
+WAIT = float(ENV("NASPHOTOS_WAIT", "240"))   # seconds for another update to finish
 
 
 class Later(Exception):
@@ -229,13 +231,19 @@ def run(args):
         print("usage: nasphotos-site [--rollback site-v1.2.3 | --retry]")
         return 2
     os.makedirs(f"{STATE}/public", exist_ok=True)
-    # The same lock as server/deploy.sh: never both at once.
+    # The same lock as server/deploy.sh: never both at once. The two timers often fire at the same
+    # moment, so this waits for the other instead of skipping a turn.
     lock = open(f"{STATE}/deploy.lock", "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | (0 if args else fcntl.LOCK_NB))
-    except BlockingIOError:
-        print("another update is running")
-        return 0
+    until = time.monotonic() + WAIT
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            if time.monotonic() > until:
+                print("another update is running")
+                return 1 if args else 0
+            time.sleep(0.5)
     state = State()
     try:
         if not os.path.isfile(KEY):
